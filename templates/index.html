@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SoH Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0a0f;
+  --surface: #111118;
+  --surface2: #16161f;
+  --border: rgba(255,255,255,0.07);
+  --border-hover: rgba(255,255,255,0.14);
+  --text: #e8e6f0;
+  --muted: #6b6880;
+  --hint: #3d3b4a;
+  --mono: 'DM Mono', monospace;
+  --serif: 'DM Serif Display', serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grid bg */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 60px 24px 100px; }
+
+/* Header */
+.header { margin-bottom: 64px; }
+.header-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.header-eyebrow::after { content: ''; flex: 1; height: 0.5px; background: var(--hint); }
+
+.header h1 {
+  font-family: var(--serif);
+  font-size: clamp(36px, 6vw, 58px);
+  font-weight: 400;
+  font-style: italic;
+  line-height: 1.1;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+.header h1 em { font-style: normal; color: #22d3ee; }
+
+.header p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+  max-width: 480px;
+}
+
+/* Section label */
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.section-badge {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.section-title {
+  font-family: var(--serif);
+  font-size: 14px;
+  font-style: italic;
+  color: var(--muted);
+}
+.section-line { flex: 1; height: 0.5px; }
+
+/* Upload zone */
+.upload-zone {
+  border: 1px dashed var(--border-hover);
+  border-radius: 14px;
+  padding: 52px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  background: var(--surface);
+  position: relative;
+  margin-bottom: 24px;
+}
+.upload-zone:hover, .upload-zone.drag { border-color: #22d3ee; background: rgba(34,211,238,0.03); }
+.upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+
+.upload-icon {
+  width: 48px; height: 48px;
+  border: 1px solid var(--border-hover);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 20px;
+  background: var(--surface2);
+}
+.upload-icon svg { width: 20px; height: 20px; stroke: #22d3ee; }
+
+.upload-zone h2 {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.upload-zone p { font-size: 11px; color: var(--muted); line-height: 1.7; }
+.upload-zone .chip {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 5px 12px;
+  border-radius: 100px;
+  border: 0.5px solid var(--border-hover);
+  color: var(--muted);
+}
+.help-row{
+  margin-bottom: 40px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.help-row a{ color:#67e8f9; text-decoration:none; }
+.help-row a:hover{ text-decoration:underline; }
+.legend-row{
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* File confirmed */
+.file-confirmed {
+  display: none;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  border: 0.5px solid #065f46;
+  background: #071a12;
+  margin-bottom: 24px;
+}
+.file-confirmed.show { display: flex; }
+.file-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+.file-name { font-size: 12px; color: #6ee7b7; flex: 1; }
+.file-meta { font-size: 10px; color: #10b981; }
+.file-remove{
+  border: 0.5px solid #065f46;
+  background: transparent;
+  color: #6ee7b7;
+  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.file-remove:hover{
+  background: rgba(110,231,183,0.08);
+}
+
+/* Predict button */
+.btn-predict {
+  width: 100%;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid #0e7490;
+  background: #061e26;
+  color: #67e8f9;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 52px;
+}
+.btn-predict:hover { background: #0c3040; border-color: #22d3ee; }
+.btn-predict:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-predict svg { width: 14px; height: 14px; stroke: currentColor; }
+
+/* Loader */
+.loader { display: none; text-align: center; padding: 40px 0; margin-bottom: 52px; }
+.loader.show { display: block; }
+.loader-bar {
+  height: 2px;
+  background: var(--hint);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.loader-fill {
+  height: 100%;
+  background: #22d3ee;
+  border-radius: 2px;
+  animation: load 1.6s ease-in-out infinite;
+}
+@keyframes load { 0%{width:0;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0;margin-left:100%} }
+.loader p { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+
+/* Results */
+.results { display: none; animation: fadeUp 0.5s ease forwards; }
+.results.show { display: block; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* Stats row */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 32px;
+}
+.result-actions{
+  display:flex;
+  justify-content:flex-end;
+  margin-bottom:14px;
+}
+.btn-export{
+  border:1px solid #0e7490;
+  background:#061e26;
+  color:#67e8f9;
+  border-radius:8px;
+  padding:8px 12px;
+  font-family:var(--mono);
+  font-size:11px;
+  letter-spacing:.03em;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+}
+.btn-export:hover{
+  border-color:#22d3ee;
+  background:#0c3040;
+}
+.btn-export svg{
+  width:14px;
+  height:14px;
+  stroke:currentColor;
+  fill:none;
+  stroke-width:1.8;
+}
+.stat-card {
+  border-radius: 10px;
+  padding: 18px 16px;
+  border: 1px solid;
+}
+.stat-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+.stat-value { font-family: var(--serif); font-size: 28px; font-style: italic; line-height: 1; margin-bottom: 4px; }
+.stat-sub { font-size: 10px; }
+
+.stat-cyan  { background:#061e26; border-color:#0e7490; }
+.stat-cyan .stat-label { color:#22d3ee; }
+.stat-cyan .stat-value { color:#cffafe; }
+.stat-cyan .stat-sub   { color:#67e8f9; }
+
+.stat-green { background:#071a12; border-color:#065f46; }
+.stat-green .stat-label { color:#10b981; }
+.stat-green .stat-value { color:#d1fae5; }
+.stat-green .stat-sub   { color:#6ee7b7; }
+
+.stat-amber { background:#1c1005; border-color:#854d0e; }
+.stat-amber .stat-label { color:#f59e0b; }
+.stat-amber .stat-value { color:#fef3c7; }
+.stat-amber .stat-sub   { color:#fcd34d; }
+
+.stat-rose { background:#2d0618; border-color:#9f1239; }
+.stat-rose .stat-label { color:#f43f5e; }
+.stat-rose .stat-value { color:#ffe4e6; }
+.stat-rose .stat-sub   { color:#fda4af; }
+.mode-note{
+  margin: -10px 0 18px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Mapping notes */
+.mapping-notes{
+  display:none;
+  margin: 0 0 20px;
+  border: 0.5px solid #854d0e;
+  background:#1c1005;
+  color:#fef3c7;
+  border-radius:10px;
+  padding:12px 14px;
+  font-size:11px;
+  line-height:1.6;
+}
+.mapping-notes.show{ display:block; }
+
+/* Table */
+.table-wrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 32px;
+}
+.table-controls{
+  display:flex;
+  justify-content:flex-end;
+  margin-top:-20px;
+  margin-bottom:24px;
+}
+.table-toggle-btn{
+  border:1px solid var(--border-hover);
+  background:var(--surface2);
+  color:#67e8f9;
+  border-radius:8px;
+  padding:7px 11px;
+  font-family:var(--mono);
+  font-size:11px;
+  cursor:pointer;
+}
+.table-toggle-btn:hover{
+  border-color:#22d3ee;
+  background:#0c3040;
+}
+table { width: 100%; border-collapse: collapse; }
+thead tr { background: var(--surface2); }
+th {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 0.5px solid var(--border);
+  font-weight: 500;
+}
+td {
+  font-size: 12px;
+  padding: 11px 16px;
+  border-bottom: 0.5px solid var(--border);
+  color: var(--text);
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--surface2); }
+
+.badge-good     { display:inline-block; padding:3px 9px; border-radius:100px; font-size:10px; background:#052e16; color:#6ee7b7; border:0.5px solid #065f46; }
+.badge-moderate { display:inline-block; padding:3px 9px; border-radius:100px; font-size:10px; background:#2d1a06; color:#fcd34d; border:0.5px solid #854d0e; }
+.badge-critical { display:inline-block; padding:3px 9px; border-radius:100px; font-size:10px; background:#2d0618; color:#fda4af; border:0.5px solid #9f1239; }
+.badge-bon { display:inline-block; padding:3px 9px; border-radius:100px; font-size:10px; background:#052e16; color:#6ee7b7; border:0.5px solid #065f46; }
+.badge-moyen { display:inline-block; padding:3px 9px; border-radius:100px; font-size:10px; background:#2d1a06; color:#fcd34d; border:0.5px solid #854d0e; }
+.badge-mauvais { display:inline-block; padding:3px 9px; border-radius:100px; font-size:10px; background:#2d0618; color:#fda4af; border:0.5px solid #9f1239; }
+
+.soh-bar-wrap { display:flex; align-items:center; gap:10px; }
+.soh-bar-bg { flex:1; height:4px; background:var(--hint); border-radius:2px; overflow:hidden; }
+.soh-bar-fill { height:100%; border-radius:2px; transition:width 0.6s ease; }
+.soh-val { font-size:11px; min-width:38px; text-align:right; }
+.delta-up { color:#6ee7b7; font-size:10px; margin-top:3px; }
+.delta-down { color:#fda4af; font-size:10px; margin-top:3px; }
+.delta-flat { color:#9ca3af; font-size:10px; margin-top:3px; }
+
+/* Curve panel */
+.curve-panel{
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 14px;
+  margin-bottom: 32px;
+}
+.curve-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:10px;
+}
+.curve-top .caption{
+  font-size:11px;
+  color:var(--muted);
+}
+.curve-select{
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border-hover);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.curve-svg{
+  width:100%;
+  height:260px;
+  display:block;
+  background: #0d0d14;
+  border-radius: 10px;
+  border: 0.5px solid var(--border);
+}
+.curve-stats{
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.explain-panel{
+  margin-top: 12px;
+  border: 0.5px solid #0e7490;
+  background: #061e26;
+  border-radius: 10px;
+  padding: 11px 12px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #bae6fd;
+}
+.explain-panel strong{ color:#67e8f9; }
+
+/* Footer */
+.footer { margin-top: 80px; padding-top: 24px; border-top: 0.5px solid var(--hint); display:flex; justify-content:space-between; align-items:center; }
+.footer p { font-size: 10px; color: var(--hint); letter-spacing: 0.08em; }
+
+/* Modal */
+.modal-backdrop{
+  position:fixed;
+  inset:0;
+  background:rgba(3,3,8,0.75);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:1000;
+  padding:20px;
+}
+.modal-backdrop.show{ display:flex; }
+.modal{
+  width:min(640px,100%);
+  background:var(--surface2);
+  border:1px solid #9f1239;
+  border-radius:14px;
+  padding:18px;
+}
+.modal h3{
+  font-family: var(--serif);
+  font-size: 24px;
+  font-style: italic;
+  color:#fecdd3;
+  margin-bottom:10px;
+}
+.modal p{
+  color:#ffe4e6;
+  font-size:12px;
+  line-height:1.7;
+  margin-bottom:14px;
+}
+.modal button{
+  border:1px solid #9f1239;
+  background:#2d0618;
+  color:#fecdd3;
+  border-radius:10px;
+  padding:10px 14px;
+  cursor:pointer;
+  font-family:var(--mono);
+  font-size:11px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-eyebrow">CNN-BiLSTM · Fatoumata Siby · Batterie</div>
+    <h1>State of <em>Health</em><br>Predictor</h1>
+    <p>Uploadez un fichier CSV de cycles de batterie.<br>Le modele predit l'etat de sante (SoH) et classifie chaque entree.</p>
+  </header>
+
+  <!-- Upload section -->
+  <div class="section-label">
+    <span class="section-badge" style="background:#0c3040;color:#22d3ee;border:0.5px solid #0e7490;">01</span>
+    <span class="section-title">Chargement du fichier</span>
+    <div class="section-line" style="background:#0e7490;"></div>
+  </div>
+
+  <div class="upload-zone" id="dropzone">
+    <input type="file" id="fileInput" accept=".csv">
+    <div class="upload-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <h2>Deposez votre fichier ici</h2>
+    <p>ou cliquez pour parcourir vos fichiers</p>
+    <span class="chip">Colonnes minimales: Voltage_measured, Current_measured, Temperature_measured, SoC, cycle_number, battery_id</span>
+  </div>
+  <div class="help-row">
+    <code>battery_id</code> est obligatoire pour classer les batteries. <code>SoH</code> peut etre present mais n'est pas requis pour predire. Exemple: <a href="/example-csv">telecharger test_battery.csv</a>
+    <div class="legend-row">Classification: <span style="color:#6ee7b7;">bon >= 80%</span> · <span style="color:#fcd34d;">moyen 60-79%</span> · <span style="color:#fda4af;">mauvais &lt; 60%</span></div>
+  </div>
+
+  <div class="file-confirmed" id="fileConfirmed">
+    <div class="file-dot"></div>
+    <span class="file-name" id="fileName">—</span>
+    <span class="file-meta" id="fileRows">—</span>
+    <button id="fileRemoveBtn" class="file-remove" type="button" title="Deselectionner">×</button>
+  </div>
+
+  <!-- Predict section -->
+  <div class="section-label">
+    <span class="section-badge" style="background:#2d0618;color:#f43f5e;border:0.5px solid #9f1239;">02</span>
+    <span class="section-title">Lancer la prediction</span>
+    <div class="section-line" style="background:#9f1239;"></div>
+  </div>
+
+  <button class="btn-predict" id="btnPredict" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="5 3 19 12 5 21 5 3"/>
+    </svg>
+    Predire le SoH
+  </button>
+
+  <!-- Loader -->
+  <div class="loader" id="loader">
+    <div class="loader-bar"><div class="loader-fill"></div></div>
+    <p>Inference CNN-BiLSTM en cours...</p>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+
+    <div class="section-label">
+      <span class="section-badge" style="background:#1a2e08;color:#84cc16;border:0.5px solid #4d7c0f;">03</span>
+      <span class="section-title">Resultats & metriques</span>
+      <div class="section-line" style="background:#4d7c0f;"></div>
+    </div>
+    <div class="result-actions">
+      <button id="exportReportBtn" type="button" class="btn-export" style="display:none;">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12"></path>
+          <path d="M7 10l5 5 5-5"></path>
+          <path d="M4 20h16"></path>
+        </svg>
+        Rapport
+      </button>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card stat-cyan">
+        <div class="stat-label">SoH moyen</div>
+        <div class="stat-value" id="avgSoh">—</div>
+        <div class="stat-sub">moyenne globale</div>
+      </div>
+      <div class="stat-card stat-green">
+        <div class="stat-label">Etat global</div>
+        <div class="stat-value" id="avgLevel">—</div>
+        <div class="stat-sub">base sur la moyenne SoH</div>
+      </div>
+      <div class="stat-card stat-amber">
+        <div class="stat-label">Cycles predits</div>
+        <div class="stat-value" id="nbCyclesPred">—</div>
+        <div class="stat-sub">nombre total</div>
+      </div>
+    </div>
+    <div id="modeExplain" class="mode-note">Mode: —</div>
+    <div class="legend-row" style="margin-bottom:20px;">
+      Regle etat global: <span style="color:#6ee7b7;">bon >= 80%</span> · <span style="color:#fcd34d;">moyen 60-79%</span> · <span style="color:#fda4af;">mauvais &lt; 60%</span>
+    </div>
+
+    <div id="mappingNotes" class="mapping-notes"></div>
+
+    <div class="section-label" style="margin-top:8px;">
+      <span class="section-badge" style="background:#2d0618;color:#fda4af;border:0.5px solid #9f1239;">3.1</span>
+      <span class="section-title">Etat actuel batterie</span>
+      <div class="section-line" style="background:#9f1239;"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>battery_id</th>
+            <th>nb_cycles</th>
+            <th>SoH moyen</th>
+            <th>etat moyen</th>
+            <th>dernier_cycle</th>
+            <th>SoH dernier cycle</th>
+            <th>etat actuel</th>
+          </tr>
+        </thead>
+        <tbody id="batteryTable"></tbody>
+      </table>
+    </div>
+
+    <div class="section-label" style="margin-top:8px;">
+      <span class="section-badge" style="background:#0c3040;color:#22d3ee;border:0.5px solid #0e7490;">3.2</span>
+      <span class="section-title">Detail par cycle</span>
+      <div class="section-line" style="background:#0e7490;"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cycle</th>
+            <th>SoH predit</th>
+            <th>Niveau</th>
+            <th style="min-width:140px;">Barre</th>
+          </tr>
+        </thead>
+        <tbody id="resultTable"></tbody>
+      </table>
+    </div>
+    <div class="table-controls">
+      <button id="toggleDetailRowsBtn" type="button" class="table-toggle-btn" style="display:none;">+ Voir plus</button>
+    </div>
+
+    <div class="section-label" style="margin-top:8px;">
+      <span class="section-badge" style="background:#0c3040;color:#22d3ee;border:0.5px solid #0e7490;">3.3</span>
+      <span class="section-title">Courbe SoH par batterie</span>
+      <div class="section-line" style="background:#0e7490;"></div>
+    </div>
+    <div class="curve-panel">
+      <div class="curve-top">
+        <div class="caption">Evolution du SoH predit en fonction du cycle.</div>
+        <select id="batteryCurveSelect" class="curve-select"></select>
+      </div>
+      <svg id="sohCurveSvg" class="curve-svg" viewBox="0 0 900 260" preserveAspectRatio="none"></svg>
+      <div id="curveStats" class="curve-stats"></div>
+      <div id="curveExplain" class="explain-panel"></div>
+    </div>
+
+  </div>
+
+  <footer class="footer">
+    <p id="modelMetrics">CNN-BiLSTM · R²=0.9735 · Huber Loss</p>
+    <p>Fatoumata Siby</p>
+  </footer>
+
+</div>
+
+<div id="modalBackdrop" class="modal-backdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h3 id="modalTitle">Fichier invalide</h3>
+    <p id="modalMessage">—</p>
+    <button id="modalCloseBtn" type="button">Fermer</button>
+  </div>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileConfirmed = document.getElementById('fileConfirmed');
+const fileName = document.getElementById('fileName');
+const fileRows = document.getElementById('fileRows');
+const fileRemoveBtn = document.getElementById('fileRemoveBtn');
+const btnPredict = document.getElementById('btnPredict');
+const loader = document.getElementById('loader');
+const results = document.getElementById('results');
+const mappingNotes = document.getElementById('mappingNotes');
+const modalBackdrop = document.getElementById('modalBackdrop');
+const modalMessage = document.getElementById('modalMessage');
+const modalCloseBtn = document.getElementById('modalCloseBtn');
+const batteryCurveSelect = document.getElementById('batteryCurveSelect');
+const sohCurveSvg = document.getElementById('sohCurveSvg');
+const curveStats = document.getElementById('curveStats');
+const curveExplain = document.getElementById('curveExplain');
+const toggleDetailRowsBtn = document.getElementById('toggleDetailRowsBtn');
+const exportReportBtn = document.getElementById('exportReportBtn');
+const modeExplain = document.getElementById('modeExplain');
+
+let selectedFile = null;
+let parsedData = [];
+let currentDetailRows = [];
+let currentRowsForTable = [];
+let currentBatteryRows = [];
+let currentMeta = { mode: 'INTRA-CYCLE', bin_window: 3, window_size: 20 };
+let detailExpanded = false;
+const DETAIL_COLLAPSED_COUNT = 6;
+
+function showModal(msg) {
+  modalMessage.textContent = msg || 'Erreur inconnue';
+  modalBackdrop.classList.add('show');
+  modalBackdrop.setAttribute('aria-hidden', 'false');
+}
+function closeModal() {
+  modalBackdrop.classList.remove('show');
+  modalBackdrop.setAttribute('aria-hidden', 'true');
+}
+modalCloseBtn.addEventListener('click', closeModal);
+modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
+
+// Drag & drop
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+fileRemoveBtn.addEventListener('click', () => {
+  selectedFile = null;
+  parsedData = [];
+  fileInput.value = '';
+  fileConfirmed.classList.remove('show');
+  btnPredict.disabled = true;
+  results.classList.remove('show');
+});
+
+function handleFile(f) {
+  if (!String(f.name || '').toLowerCase().endsWith('.csv')) {
+    selectedFile = null;
+    btnPredict.disabled = true;
+    fileConfirmed.classList.remove('show');
+    showModal('Le fichier doit etre au format .csv.');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    const text = String(e.target?.result || '').trim();
+    const lines = text ? text.split('\n').filter(l => l.trim()) : [];
+    if (lines.length <= 1) {
+      selectedFile = null;
+      btnPredict.disabled = true;
+      fileConfirmed.classList.remove('show');
+      showModal('Le CSV ne contient pas assez de donnees.');
+      return;
+    }
+    parsedData = lines.slice(1).map((l, i) => ({ cycle: i + 1, raw: l }));
+    selectedFile = f;
+    fileName.textContent = f.name;
+    fileRows.textContent = parsedData.length + ' lignes detectees';
+    fileConfirmed.classList.add('show');
+    btnPredict.disabled = false;
+    closeModal();
+  };
+  reader.onerror = () => showModal('Impossible de lire ce fichier.');
+  reader.readAsText(f);
+}
+
+function badgeClass(cls) {
+  const c = normalizeLevel(cls);
+  if (c === 'bon') return 'badge-good';
+  if (c === 'moyen') return 'badge-moderate';
+  return 'badge-critical';
+}
+
+function barColor(v) {
+  if (v >= 80) return '#10b981';
+  if (v >= 60) return '#f59e0b';
+  return '#f43f5e';
+}
+
+function meanLevelFromPct(v) {
+  if (v >= 80) return 'bon';
+  if (v >= 60) return 'moyen';
+  return 'mauvais';
+}
+
+function stateBadgeClass(v) {
+  const s = String(v || '').toLowerCase();
+  if (s === 'bon') return 'badge-bon';
+  if (s === 'moyen') return 'badge-moyen';
+  return 'badge-mauvais';
+}
+
+function renderNotes(notes) {
+  const valid = Array.isArray(notes) ? notes.filter(Boolean) : [];
+  if (!valid.length) {
+    mappingNotes.classList.remove('show');
+    mappingNotes.innerHTML = '';
+    return;
+  }
+  mappingNotes.innerHTML = valid.map(n => '- ' + n).join('<br>');
+  mappingNotes.classList.add('show');
+}
+
+function toLevel(sohPct) {
+  if (sohPct >= 80) return 'bon';
+  if (sohPct >= 60) return 'moyen';
+  return 'mauvais';
+}
+
+function normalizeLevel(level) {
+  const l = String(level || '').toLowerCase().trim();
+  if (l === 'good' || l === 'bon') return 'bon';
+  if (l === 'moderate' || l === 'moyen') return 'moyen';
+  if (l === 'critical' || l === 'mauvais') return 'mauvais';
+  return l || 'mauvais';
+}
+
+function levelBadgeHtml(level) {
+  const l = normalizeLevel(level);
+  if (l === 'bon') return '<span class="lvl lvl-bon">bon</span>';
+  if (l === 'moyen') return '<span class="lvl lvl-moyen">moyen</span>';
+  return '<span class="lvl lvl-mauvais">mauvais</span>';
+}
+
+function escHtml(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildCurveSvgForRows(rows, batteryId) {
+  const sorted = [...rows].sort((a, b) => Number(a.cycle) - Number(b.cycle));
+  const w = 900;
+  const h = 260;
+  const padL = 55, padR = 20, padT = 18, padB = 34;
+  const iw = w - padL - padR;
+  const ih = h - padT - padB;
+  if (!sorted.length) {
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="260"><text x="50%" y="50%" text-anchor="middle" fill="#6b6880" font-size="12">Aucune donnee pour ${escHtml(batteryId)}</text></svg>`;
+  }
+  const xMin = Number(sorted[0].cycle);
+  const xMax = Number(sorted[sorted.length - 1].cycle);
+  const xSpan = Math.max(1, xMax - xMin);
+  const yMin = 0;
+  const yMax = 100;
+  const xToPx = (x) => padL + ((x - xMin) / xSpan) * iw;
+  const yToPx = (y) => padT + (1 - (y - yMin) / (yMax - yMin)) * ih;
+
+  let grid = '';
+  [0, 20, 40, 60, 80, 100].forEach(v => {
+    const y = yToPx(v);
+    grid += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
+    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#6b6880" font-size="10">${v}%</text>`;
+  });
+  let path = '';
+  sorted.forEach((r, i) => {
+    const x = xToPx(Number(r.cycle));
+    const y = yToPx(Number(r.soh_pct));
+    path += `${i === 0 ? 'M' : 'L'} ${x} ${y} `;
+  });
+  const points = sorted.map(r => {
+    const x = xToPx(Number(r.cycle));
+    const y = yToPx(Number(r.soh_pct));
+    const label = `Cycle ${r.cycle}: ${Number(r.soh_pct).toFixed(2)}%`;
+    return `<circle cx="${x}" cy="${y}" r="3.2" fill="#22d3ee"><title>${escHtml(label)}</title></circle>`;
+  }).join('');
+  const xTicks = sorted.map((r, idx) => {
+    if (sorted.length > 18 && idx % Math.ceil(sorted.length / 12) !== 0 && idx !== sorted.length - 1) return '';
+    const x = xToPx(Number(r.cycle));
+    return `<text x="${x}" y="${h - 10}" text-anchor="middle" fill="#6b6880" font-size="9">${r.cycle}</text>`;
+  }).join('');
+
+  return `
+    <svg viewBox="0 0 ${w} ${h}" width="100%" height="260" preserveAspectRatio="none" style="background:#0d0d14;border:1px solid rgba(255,255,255,0.08);border-radius:10px;">
+      <rect x="0" y="0" width="${w}" height="${h}" fill="transparent"/>
+      ${grid}
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h - padB}" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
+      <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
+      <path d="${path}" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/>
+      ${points}
+      ${xTicks}
+      <text x="${w - padR}" y="${padT + 12}" text-anchor="end" fill="#67e8f9" font-size="11">${escHtml(batteryId)}</text>
+    </svg>
+  `;
+}
+
+function renderDetailTable() {
+  const tbody = document.getElementById('resultTable');
+  tbody.innerHTML = '';
+  const source = Array.isArray(currentRowsForTable) ? currentRowsForTable : [];
+  const shown = detailExpanded ? source : source.slice(0, DETAIL_COLLAPSED_COUNT);
+  const lastByBattery = {};
+  shown.forEach(p => {
+    const sohPct = Number(p.soh_pct || 0);
+    const level = normalizeLevel(p.level || toLevel(sohPct));
+    const cycleLabel = `${p.battery_id || 'BAT_1'} #${String(p.cycle || '').padStart(3, '0')}`;
+    const bid = String(p.battery_id || 'BAT_1');
+    const prev = Object.prototype.hasOwnProperty.call(lastByBattery, bid) ? Number(lastByBattery[bid]) : null;
+    const delta = prev === null ? null : (sohPct - prev);
+    lastByBattery[bid] = sohPct;
+    const deltaClass = delta === null ? 'delta-flat' : (delta > 0 ? 'delta-up' : (delta < 0 ? 'delta-down' : 'delta-flat'));
+    const deltaTxt = delta === null
+      ? 'variation: —'
+      : `variation: ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} pts`;
+    tbody.innerHTML += `
+      <tr>
+        <td style="color:var(--muted);">${cycleLabel}</td>
+        <td style="font-family:var(--mono); font-size:13px;">
+          ${sohPct.toFixed(2)}%
+          <div class="${deltaClass}">${deltaTxt}</div>
+        </td>
+        <td><span class="${badgeClass(level)}">${level}</span></td>
+        <td>
+          <div class="soh-bar-wrap">
+            <div class="soh-bar-bg"><div class="soh-bar-fill" style="width:${Math.max(0, Math.min(100, sohPct))}%;background:${barColor(sohPct)};"></div></div>
+            <span class="soh-val" style="color:${barColor(sohPct)};">${Math.round(sohPct)}%</span>
+          </div>
+        </td>
+      </tr>`;
+  });
+
+  if (source.length > DETAIL_COLLAPSED_COUNT) {
+    toggleDetailRowsBtn.style.display = 'inline-flex';
+    toggleDetailRowsBtn.textContent = detailExpanded ? '- Voir moins' : `+ Voir plus (${source.length - DETAIL_COLLAPSED_COUNT})`;
+  } else {
+    toggleDetailRowsBtn.style.display = 'none';
+  }
+}
+
+function drawCurveForBattery(batteryId) {
+  const rows = currentDetailRows
+    .filter(r => String(r.battery_id) === String(batteryId))
+    .sort((a, b) => Number(a.cycle) - Number(b.cycle));
+
+  if (!rows.length) {
+    sohCurveSvg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#6b6880" font-size="12">Aucune donnee pour cette batterie</text>`;
+    curveStats.textContent = '';
+    curveExplain.innerHTML = 'Pas de donnees de prediction pour expliquer la courbe.';
+    return;
+  }
+
+  sohCurveSvg.innerHTML = buildCurveSvgForRows(rows, batteryId);
+
+  const vals = rows.map(r => Number(r.soh_pct));
+  const first = vals[0];
+  const last = vals[vals.length - 1];
+  const avg = vals.reduce((s, v) => s + v, 0) / vals.length;
+  const delta = last - first;
+  const good = vals.filter(v => v >= 80).length;
+  const moderate = vals.filter(v => v >= 60 && v < 80).length;
+  const bad = vals.filter(v => v < 60).length;
+  curveStats.textContent = `Batterie ${batteryId} · cycles: ${rows.length} · debut: ${first.toFixed(2)}% · fin: ${last.toFixed(2)}% · moyenne: ${avg.toFixed(2)}% · variation: ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} pts`;
+
+  const mode = String(currentMeta.mode || 'INTRA-CYCLE');
+  const isIntra = mode.includes('INTRA');
+  const smoothTxt = isIntra
+    ? `Le modele regroupe plusieurs mesures d'un meme cycle (fenetre BIN_WINDOW=${Number(currentMeta.bin_window || 3)}), puis prend une valeur representative.`
+    : `Le modele utilise une fenetre temporelle de cycles (WINDOW_SIZE=${Number(currentMeta.window_size || 20)}), ce qui lisse naturellement les variations.`;
+  curveExplain.innerHTML = `
+    <strong>Pourquoi la courbe peut paraitre lissee ?</strong><br>
+    ${smoothTxt}<br>
+    Donc une valeur brute (ex: cycle 1 a 83.62%) peut ne pas apparaitre exactement identique sur la prediction du cycle 1.<br>
+    <strong>Lecture Bon / Moyen / Mauvais:</strong> vert >= 80%, orange 60-79%, rouge &lt; 60%. Ici pour ${batteryId}: vert ${good}, orange ${moderate}, rouge ${bad}.
+  `;
+}
+
+function renderCurveSelector(rowsForTable) {
+  const ids = Array.from(new Set(rowsForTable.map(r => String(r.battery_id || 'BAT_1'))));
+  batteryCurveSelect.innerHTML = '';
+  ids.forEach(id => {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = id;
+    batteryCurveSelect.appendChild(opt);
+  });
+  if (!ids.length) {
+    sohCurveSvg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#6b6880" font-size="12">Aucune donnee de courbe</text>`;
+    return;
+  }
+  drawCurveForBattery(ids[0]);
+}
+
+btnPredict.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  btnPredict.disabled = true;
+  loader.classList.add('show');
+  results.classList.remove('show');
+  renderNotes([]);
+
+  try {
+    const fd = new FormData();
+    fd.append('file', selectedFile);
+    fd.append('seuil_bon', '70');
+    fd.append('artifacts_dir', 'output_model');
+
+    const resp = await fetch('/api/predict', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      throw new Error(data.error || 'Erreur prediction');
+    }
+
+    const r = data.result || {};
+    currentMeta = {
+      mode: String(r.mode || 'INTRA-CYCLE'),
+      bin_window: Number(r.bin_window || 3),
+      window_size: Number(r.window_size || 20),
+    };
+    if (currentMeta.mode.includes('INTRA')) {
+      modeExplain.textContent = `Mode INTRA-CYCLE: le modele predit cycle par cycle a partir de petites fenetres de mesures dans un meme cycle (BIN_WINDOW=${currentMeta.bin_window}).`;
+    } else {
+      modeExplain.textContent = `Mode INTER-CYCLES: le modele predit en utilisant une sequence de cycles consecutifs (WINDOW_SIZE=${currentMeta.window_size}) pour suivre la tendance.`;
+    }
+    renderNotes(r.notes || []);
+
+    const avgPct = Number(r.avg_soh);
+    document.getElementById('avgSoh').textContent = Number.isFinite(avgPct) ? `${avgPct.toFixed(2)}%` : '—';
+    document.getElementById('avgLevel').textContent = Number.isFinite(avgPct) ? meanLevelFromPct(avgPct) : '—';
+
+    const detailRows = Array.isArray(r.detail_rows) ? r.detail_rows : [];
+    const fallbackRows = Array.isArray(r.rows) ? r.rows : [];
+    currentBatteryRows = fallbackRows;
+    document.getElementById('nbCyclesPred').textContent = String(detailRows.length || 0);
+    const rowsForTable = detailRows.length ? detailRows : fallbackRows.map((x, idx) => ({
+      battery_id: x.battery_id || 'BAT_1',
+      cycle: Number(x.dernier_cycle ?? x.nb_cycles ?? (idx + 1)),
+      soh_pct: Number(x.SoH_dernier_cycle ?? x.SoH_pred_pct ?? 0),
+      level: toLevel(Number(x.SoH_dernier_cycle ?? x.SoH_pred_pct ?? 0)),
+    }));
+    currentDetailRows = rowsForTable;
+    currentRowsForTable = rowsForTable;
+    detailExpanded = false;
+    renderDetailTable();
+
+    const batteryTable = document.getElementById('batteryTable');
+    batteryTable.innerHTML = '';
+    fallbackRows.forEach(x => {
+      const sohMoy = Number(x.SoH_pred_pct ?? 0);
+      const sohLast = Number(x.SoH_dernier_cycle ?? sohMoy);
+      const etatMoy = toLevel(sohMoy);
+      const etatActuel = toLevel(sohLast);
+      batteryTable.innerHTML += `
+        <tr>
+          <td>${x.battery_id ?? ''}</td>
+          <td>${x.nb_cycles ?? ''}</td>
+          <td>${Number.isFinite(sohMoy) ? sohMoy.toFixed(2) : ''}%</td>
+          <td><span class="${stateBadgeClass(etatMoy)}">${etatMoy}</span></td>
+          <td>${x.dernier_cycle ?? ''}</td>
+          <td>${Number.isFinite(sohLast) ? sohLast.toFixed(2) : ''}%</td>
+          <td><span class="${stateBadgeClass(etatActuel)}">${etatActuel}</span></td>
+        </tr>`;
+    });
+    renderCurveSelector(rowsForTable);
+    exportReportBtn.style.display = rowsForTable.length ? 'inline-flex' : 'none';
+
+    results.classList.add('show');
+  } catch (err) {
+    showModal(err.message || String(err));
+  } finally {
+    loader.classList.remove('show');
+    btnPredict.disabled = false;
+  }
+});
+
+batteryCurveSelect.addEventListener('change', () => {
+  drawCurveForBattery(batteryCurveSelect.value);
+});
+toggleDetailRowsBtn.addEventListener('click', () => {
+  detailExpanded = !detailExpanded;
+  renderDetailTable();
+});
+
+exportReportBtn.addEventListener('click', () => {
+  if (!currentRowsForTable.length) {
+    showModal('Aucun resultat a exporter.');
+    return;
+  }
+
+  const avgSoh = document.getElementById('avgSoh').textContent || '—';
+  const avgLevel = document.getElementById('avgLevel').textContent || '—';
+  const nbCycles = document.getElementById('nbCyclesPred').textContent || '—';
+  const now = new Date().toLocaleString('fr-FR');
+
+  const batteryRowsHtml = currentBatteryRows.map(x => `
+    <tr>
+      <td>${escHtml(x.battery_id ?? '')}</td>
+      <td>${escHtml(x.nb_cycles ?? '')}</td>
+      <td>${Number.isFinite(Number(x.SoH_pred_pct)) ? Number(x.SoH_pred_pct).toFixed(2) + '%' : ''}</td>
+      <td>${levelBadgeHtml(toLevel(Number(x.SoH_pred_pct ?? 0)))}</td>
+      <td>${escHtml(x.dernier_cycle ?? '')}</td>
+      <td>${Number.isFinite(Number(x.SoH_dernier_cycle)) ? Number(x.SoH_dernier_cycle).toFixed(2) + '%' : ''}</td>
+      <td>${levelBadgeHtml(toLevel(Number(x.SoH_dernier_cycle ?? x.SoH_pred_pct ?? 0)))}</td>
+    </tr>
+  `).join('');
+
+  const lastByBattery = {};
+  const detailRowsHtml = currentRowsForTable.map(p => {
+    const sohPct = Number(p.soh_pct || 0);
+    const level = normalizeLevel(p.level || toLevel(sohPct));
+    const bid = String(p.battery_id || 'BAT_1');
+    const prev = Object.prototype.hasOwnProperty.call(lastByBattery, bid) ? Number(lastByBattery[bid]) : null;
+    const delta = prev === null ? null : (sohPct - prev);
+    lastByBattery[bid] = sohPct;
+    return `
+      <tr>
+        <td>${escHtml(`${bid} #${String(p.cycle || '').padStart(3, '0')}`)}</td>
+        <td>${sohPct.toFixed(2)}%</td>
+        <td>${levelBadgeHtml(level)}</td>
+        <td>${delta === null ? '—' : `${delta >= 0 ? '+' : ''}${delta.toFixed(2)} pts`}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const ids = Array.from(new Set(currentDetailRows.map(r => String(r.battery_id || 'BAT_1'))));
+  const curvesHtml = ids.map(id => {
+    const rows = currentDetailRows.filter(r => String(r.battery_id || 'BAT_1') === id);
+    return `
+      <h4 style="margin:16px 0 8px;color:#67e8f9;">Batterie ${escHtml(id)}</h4>
+      ${buildCurveSvgForRows(rows, id)}
+    `;
+  }).join('');
+
+  const report = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rapport SoH</title>
+  <style>
+    :root{
+      --bg:#0a0a0f; --surface:#111118; --surface2:#16161f; --border:#334155;
+      --text:#e8e6f0; --muted:#94a3b8; --cyan:#22d3ee; --cyan2:#67e8f9;
+      --green:#10b981; --amber:#f59e0b; --rose:#f43f5e;
+    }
+    body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:28px;}
+    body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);background-size:48px 48px;pointer-events:none;}
+    .wrap{position:relative;z-index:1;max-width:1100px;margin:0 auto;}
+    h1,h2,h3{margin:0 0 10px}
+    h1{font-size:48px;line-height:1.05;letter-spacing:.02em;color:var(--cyan);text-shadow:0 0 24px rgba(34,211,238,.18)}
+    h2{font-size:44px}
+    .muted{color:var(--muted);font-size:13px}
+    .title-sub{margin-top:8px}
+    .cards{display:grid;grid-template-columns:repeat(3,minmax(210px,1fr));gap:12px;margin:12px 0 18px}
+    .card{border-radius:12px;padding:14px 15px;border:1px solid}
+    .card .k{font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+    .card .v{font-size:36px;font-weight:700;line-height:1}
+    .card .s{margin-top:4px;font-size:12px}
+    .card-cyan{background:#061e26;border-color:#0e7490}.card-cyan .k{color:var(--cyan)}.card-cyan .v{color:#cffafe}.card-cyan .s{color:var(--cyan2)}
+    .card-green{background:#071a12;border-color:#065f46}.card-green .k{color:var(--green)}.card-green .v{color:#d1fae5}.card-green .s{color:#6ee7b7}
+    .card-amber{background:#1c1005;border-color:#854d0e}.card-amber .k{color:var(--amber)}.card-amber .v{color:#fef3c7}.card-amber .s{color:#fcd34d}
+    .mode-box{border:1px solid #0e7490;background:#061e26;color:#bae6fd;border-radius:10px;padding:12px 14px;margin:8px 0 18px;line-height:1.6}
+    .mode-box strong{color:var(--cyan2)}
+    table{width:100%;border-collapse:collapse;margin:8px 0 20px;border:1px solid rgba(255,255,255,0.08);border-radius:10px;overflow:hidden}
+    th,td{border:1px solid var(--border);padding:8px;font-size:12px;text-align:left}
+    th{background:#111827;color:#cbd5e1}
+    .section{margin-top:24px}
+    .lvl{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+    .lvl-bon{background:#052e16;color:#6ee7b7;border:1px solid #065f46}
+    .lvl-moyen{background:#2d1a06;color:#fcd34d;border:1px solid #854d0e}
+    .lvl-mauvais{background:#2d0618;color:#fda4af;border:1px solid #9f1239}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+  <h1>Rapport SoH (03 a 3.3)</h1>
+  <p class="muted title-sub">Export genere le ${escHtml(now)} · Mode: ${escHtml(currentMeta.mode || '—')}</p>
+
+  <div class="section">
+    <h2>03. Resultats & metriques</h2>
+    <div class="cards">
+      <div class="card card-cyan"><div class="k">SoH moyen</div><div class="v">${escHtml(avgSoh)}</div><div class="s">moyenne globale</div></div>
+      <div class="card card-green"><div class="k">Etat global</div><div class="v">${escHtml(avgLevel)}</div><div class="s">classe batterie</div></div>
+      <div class="card card-amber"><div class="k">Cycles predits</div><div class="v">${escHtml(nbCycles)}</div><div class="s">nombre total</div></div>
+    </div>
+    <p class="muted">Regle: bon >= 80% · moyen 60-79% · mauvais &lt; 60%</p>
+    <div class="mode-box">
+      <strong>Explication du mode ${escHtml(currentMeta.mode || '—')}:</strong><br>
+      ${String(currentMeta.mode || '').includes('INTRA')
+        ? `INTRA peut lisser la courbe, donc parfois moins "agressif" sur les variations cycle a cycle, car le modele regroupe plusieurs mesures d'un meme cycle (BIN_WINDOW=${Number(currentMeta.bin_window || 3)}) pour produire une prediction plus stable.`
+        : `INTER suit la tendance sur plusieurs cycles consecutifs (WINDOW_SIZE=${Number(currentMeta.window_size || 20)}), donc la courbe peut paraitre plus progressive: elle capte mieux l'evolution globale que les micro-variations d'un seul cycle.`}
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>3.1 Etat actuel batterie</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>battery_id</th><th>nb_cycles</th><th>SoH moyen</th><th>etat moyen</th>
+          <th>dernier_cycle</th><th>SoH dernier cycle</th><th>etat actuel</th>
+        </tr>
+      </thead>
+      <tbody>${batteryRowsHtml}</tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>3.2 Detail par cycle (complet)</h2>
+    <table>
+      <thead><tr><th>Cycle</th><th>SoH predit</th><th>Niveau</th><th>Variation</th></tr></thead>
+      <tbody>${detailRowsHtml}</tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>3.3 Courbe SoH par batterie (predites)</h2>
+    ${curvesHtml}
+  </div>
+  </div>
+</body>
+</html>`;
+
+  const blob = new Blob([report], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'rapport_soh_03_3_3.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>

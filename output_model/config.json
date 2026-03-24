@@ -1,0 +1,14 @@
+{
+  "feature_cols": [
+    "Voltage_measured",
+    "Current_measured",
+    "Temperature_measured",
+    "SoC",
+    "cycle_number"
+  ],
+  "target_col": "SoH",
+  "WINDOW_SIZE": 3,
+  "MA_WINDOW": 5,
+  "USE_INTRA_CYCLE_WINDOWS": true,
+  "BIN_WINDOW": 3
+}
