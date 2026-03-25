@@ -16,10 +16,49 @@ def load_artifacts(artifacts_dir: str):
     """Charge le modele, les scalers et la configuration depuis output_model/."""
     model_path_keras = os.path.join(artifacts_dir, "soh_model.keras")
     model_path_h5 = os.path.join(artifacts_dir, "soh_model.h5")
-    model_path = model_path_keras if os.path.isfile(model_path_keras) else model_path_h5
-    if not os.path.isfile(model_path):
+    if not (os.path.isfile(model_path_keras) or os.path.isfile(model_path_h5)):
         raise FileNotFoundError(f"Modele introuvable: {model_path_keras} ou {model_path_h5}")
-    model = tf.keras.models.load_model(model_path)
+
+    @tf.keras.utils.register_keras_serializable(package="compat")
+    class CompatLSTM(tf.keras.layers.LSTM):
+        """Compatibilite pour anciens .h5 contenant 'time_major'."""
+
+        def __init__(self, *args, **kwargs):
+            kwargs.pop("time_major", None)
+            super().__init__(*args, **kwargs)
+
+    custom_objects = {
+        "LSTM": CompatLSTM,
+        "CompatLSTM": CompatLSTM,
+        "Bidirectional": tf.keras.layers.Bidirectional,
+    }
+
+    model_candidates = []
+    # Priorite au .h5: plus robuste ici avec CompatLSTM.
+    if os.path.isfile(model_path_h5):
+        model_candidates.append(model_path_h5)
+    if os.path.isfile(model_path_keras):
+        model_candidates.append(model_path_keras)
+
+    last_error = None
+    model = None
+    for model_path in model_candidates:
+        try:
+            model = tf.keras.models.load_model(
+                model_path,
+                compile=False,
+                custom_objects=custom_objects,
+            )
+            break
+        except Exception as e:
+            last_error = e
+
+    if model is None:
+        raise ValueError(
+            "Impossible de charger le modele (.keras/.h5). "
+            f"Derniere erreur: {last_error}"
+        )
+
     scaler_X = joblib.load(os.path.join(artifacts_dir, "scaler_X.joblib"))
     scaler_y = joblib.load(os.path.join(artifacts_dir, "scaler_y.joblib"))
     with open(os.path.join(artifacts_dir, "config.json"), "r", encoding="utf-8") as f:
