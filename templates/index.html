@@ -522,7 +522,7 @@ tbody tr:hover td { background: var(--surface2); }
     <span class="chip">Colonnes minimales: Voltage_measured, Current_measured, Temperature_measured, SoC, cycle_number, battery_id</span>
   </div>
   <div class="help-row">
-    <code>battery_id</code> est obligatoire pour classer les batteries. <code>SoH</code> peut etre present mais n'est pas requis pour predire. Exemple: <a href="/example-csv">telecharger test_battery.csv</a>
+    <code>battery_id</code> est obligatoire pour classer les batteries. <code>SoH</code> peut etre present mais n'est pas requis pour predire. Exemple: <a href="/SOH/example-csv">telecharger test_battery.csv</a>
     <div class="legend-row">Classification: <span style="color:#6ee7b7;">bon >= 80%</span> · <span style="color:#fcd34d;">moyen 60-79%</span> · <span style="color:#fda4af;">mauvais &lt; 60%</span></div>
   </div>
 
@@ -1000,7 +1000,7 @@ btnPredict.addEventListener('click', async () => {
     fd.append('seuil_bon', '70');
     fd.append('artifacts_dir', 'output_model');
 
-    const resp = await fetch('/api/predict', { method: 'POST', body: fd });
+    const resp = await fetch('/SOH/api/predict', { method: 'POST', body: fd });
     const data = await resp.json();
     if (!resp.ok || !data.ok) {
       throw new Error(data.error || 'Erreur prediction');

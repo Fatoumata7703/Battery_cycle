@@ -170,6 +170,9 @@ def predict_dataframe(
     artifacts_dir: str,
     seuil_bon: float,
 ) -> dict[str, Any]:
+    if not os.path.isabs(artifacts_dir):
+        artifacts_dir = os.path.join(os.path.dirname(__file__), artifacts_dir)
+
     def _level_from_pct(v: float) -> str:
         if v >= 80.0:
             return "Good"
@@ -276,11 +279,14 @@ def predict_dataframe(
 
 
 @app.route("/", methods=["GET"])
+@app.route("/SOH", methods=["GET"])
+@app.route("/SOH/", methods=["GET"])
 def home():
     return render_template("index.html")
 
 
 @app.route("/example-csv", methods=["GET"])
+@app.route("/SOH/example-csv", methods=["GET"])
 def example_csv():
     path = os.path.join(os.path.dirname(__file__), "test_battery.csv")
     if not os.path.isfile(path):
@@ -294,6 +300,7 @@ def example_csv():
 
 
 @app.route("/api/predict", methods=["POST"])
+@app.route("/SOH/api/predict", methods=["POST"])
 def api_predict():
     try:
         f = request.files.get("file")
