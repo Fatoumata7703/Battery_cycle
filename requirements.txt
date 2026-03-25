@@ -1,5 +1,5 @@
 Flask
-numpy
+numpy==1.26.4
 pandas
 joblib
-tensorflow
+tensorflow-cpu==2.16.1
